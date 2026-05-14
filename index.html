@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>LumaControl ⚡</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #020408;
+            --glass: rgba(8, 16, 28, 0.65);
+            --glass2: rgba(12, 22, 38, 0.55);
+            --glass3: rgba(16, 28, 48, 0.45);
+            --border: rgba(0, 220, 255, 0.12);
+            --border2: rgba(0, 220, 255, 0.22);
+            --neon-c: #00dcff;
+            --neon-g: #c8ff00;
+            --neon-p: #bf5fff;
+            --neon-o: #ff5c1a;
+            --text: #e8f4ff;
+            --text2: rgba(180, 210, 240, 0.5);
+            --text3: rgba(100, 150, 200, 0.3);
+            --r: 14px;
+            --r-sm: 8px;
+            --mono: 'Orbitron', monospace;
+            --body: 'Rajdhani', sans-serif;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html,
+        body {
+            height: 100%;
+            overscroll-behavior: none;
+        }
+        body {
+            font-family: var(--body);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 15px;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        #auroraCanvas,
+        #particleCanvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+        #auroraCanvas { z-index: 0; }
+        #particleCanvas { z-index: 1; }
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background-image: linear-gradient(rgba(0, 220, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 220, 255, 0.025) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+        .vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            background: radial-gradient(ellipse at center, transparent 40%, rgba(2, 4, 8, 0.9) 100%);
+        }
+        .scanline {
+            position: fixed;
+            inset: 0;
+            z-index: 4;
+            pointer-events: none;
+            background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 0, 0, 0.03) 3px,
+                    rgba(0, 0, 0, 0.03) 4px);
+        }
+
+        #bootOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #020408;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.6s, visibility 0.6s;
+        }
+        #bootOverlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+        .boot-logo {
+            font-family: var(--mono);
+            font-size: 1.6rem;
+            font-weight: 900;
+            letter-spacing: 0.3em;
+            color: var(--neon-c);
+            text-shadow: 0 0 30px var(--neon-c), 0 0 60px rgba(0, 220, 255, 0.6);
+            animation: bootPulse 1.2s ease-in-out infinite;
+            margin-bottom: 30px;
+        }
+        @keyframes bootPulse {
+            0%, 100% { opacity: 0.6; text-shadow: 0 0 20px var(--neon-c); }
+            50% { opacity: 1; text-shadow: 0 0 50px var(--neon-c), 0 0 90px rgba(0, 220, 255, 0.8); }
+        }
+        .boot-bar {
+            width: 220px;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .boot-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--neon-c);
+            box-shadow: 0 0 15px var(--neon-c);
+            animation: bootFill 1.8s ease-in-out forwards;
+            border-radius: 2px;
+        }
+        @keyframes bootFill {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+
+        .app {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+        }
+
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(2, 4, 8, 0.8);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-bottom: 1px solid var(--border);
+            padding: 0 18px;
+        }
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--neon-c), transparent);
+            opacity: .4;
+        }
+        .header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 54px;
+        }
+        .wordmark {
+            font-family: var(--mono);
+            font-size: .72rem;
+            font-weight: 900;
+            letter-spacing: .18em;
+            color: var(--text);
+            text-shadow: 0 0 20px rgba(0, 220, 255, .4);
+        }
+        .wordmark em {
+            color: var(--neon-c);
+            font-style: normal;
+            text-shadow: 0 0 12px var(--neon-c), 0 0 30px rgba(0, 220, 255, .3);
+        }
+        .ble-btn {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            background: var(--glass2);
+            border: 1px solid var(--border);
+            border-radius: 99px;
+            padding: 7px 13px 7px 9px;
+            cursor: pointer;
+            transition: all .25s;
+            backdrop-filter: blur(10px);
+        }
+        .ble-btn:active { transform: scale(.95); }
+        .ble-btn.live {
+            border-color: rgba(0, 232, 122, .35);
+            box-shadow: 0 0 16px rgba(0, 232, 122, .15), inset 0 0 12px rgba(0, 232, 122, .05);
+        }
+        .ble-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--text3);
+            transition: all .4s;
+        }
+        .ble-dot.live {
+            background: #00e87a;
+            box-shadow: 0 0 6px #00e87a, 0 0 14px rgba(0, 232, 122, .4);
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 6px #00e87a, 0 0 14px rgba(0, 232, 122, .4); }
+            50% { box-shadow: 0 0 10px #00e87a, 0 0 28px rgba(0, 232, 122, .25); }
+        }
+        .ble-lbl {
+            font-family: var(--mono);
+            font-size: .55rem;
+            letter-spacing: .1em;
+            color: var(--text2);
+        }
+
+        .scroll-body {
+            padding: 14px 16px 110px;
+        }
+
+        .tilt-wrapper {
+            perspective: 800px;
+            margin-bottom: 10px;
+        }
+        .profile-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .profile-card {
+            background: var(--glass2);
+            border: 1px solid var(--border);
+            border-radius: var(--r);
+            padding: 14px;
+            cursor: pointer;
+            transition: transform 0.1s ease-out, border-color .25s, box-shadow .25s;
+            will-change: transform;
+            backdrop-filter: blur(12px);
+            position: relative;
+            overflow: hidden;
+        }
+        .profile-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--neon-c), transparent);
+            opacity: 0;
+            transition: opacity .25s;
+        }
+        .profile-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at 20% 50%, rgba(0, 220, 255, .06) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity .25s;
+        }
+        .profile-card.active {
+            border-color: rgba(0, 220, 255, .3);
+            box-shadow: 0 0 24px rgba(0, 220, 255, .08), inset 0 0 20px rgba(0, 220, 255, .04);
+        }
+        .profile-card.active::before { opacity: 1; }
+        .profile-card.active::after  { opacity: 1; }
+        .pc-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .pc-icon { font-size: 1.4rem; line-height: 1; }
+        .pc-badge {
+            font-family: var(--mono);
+            font-size: .48rem;
+            letter-spacing: .1em;
+            color: var(--neon-c);
+            background: rgba(0, 220, 255, .1);
+            border: 1px solid rgba(0, 220, 255, .25);
+            border-radius: 99px;
+            padding: 2px 7px;
+            opacity: 0;
+            transition: opacity .25s;
+        }
+        .profile-card.active .pc-badge { opacity: 1; }
+        .pc-name { font-size: .88rem; font-weight: 700; margin-bottom: 2px; }
+        .pc-sub { font-family: var(--mono); font-size: .52rem; color: var(--text3); letter-spacing: .1em; }
+
+        .mode-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+        .mode-chip {
+            background: var(--glass2);
+            border: 1px solid var(--border);
+            border-radius: var(--r-sm);
+            padding: 10px 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all .22s;
+            backdrop-filter: blur(8px);
+        }
+        .mode-chip.active {
+            border-color: rgba(200, 255, 0, .3);
+            background: rgba(200, 255, 0, .06);
+            box-shadow: 0 0 16px rgba(200, 255, 0, .1);
+        }
+        .mode-chip.active .mc-lbl { color: var(--neon-g); text-shadow: 0 0 8px rgba(200, 255, 0, .5); }
+        .mc-icon { font-size: 1.1rem; display: block; margin-bottom: 3px; }
+        .mc-lbl { font-family: var(--mono); font-size: .52rem; letter-spacing: .1em; color: var(--text3); transition: all .2s; }
+
+        .tab-bar { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+        .tab-bar::-webkit-scrollbar { display: none; }
+        .tab {
+            font-family: var(--mono); font-size: .56rem; letter-spacing: .12em;
+            color: var(--text3); padding: 11px 16px; cursor: pointer;
+            border-bottom: 2px solid transparent; transition: all .22s; white-space: nowrap; flex-shrink: 0;
+        }
+        .tab.active { color: var(--neon-c); border-bottom-color: var(--neon-c); text-shadow: 0 0 10px rgba(0, 220, 255, .5); }
+
+        .panel { display: none; }
+        .panel.active { display: block; animation: fadeUp .3s ease; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card {
+            background: var(--glass); border: 1px solid var(--border); border-radius: var(--r);
+            overflow: hidden; margin-bottom: 10px; backdrop-filter: blur(16px); position: relative;
+        }
+        .card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent 0%, rgba(0, 220, 255, .3) 50%, transparent 100%);
+        }
+        .card-header { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--border); }
+        .card-title { font-size: .85rem; font-weight: 700; letter-spacing: .04em; }
+        .card-tag {
+            font-family: var(--mono); font-size: .52rem; letter-spacing: .1em; color: var(--neon-c);
+            background: rgba(0, 220, 255, .08); border: 1px solid rgba(0, 220, 255, .2); border-radius: 99px; padding: 3px 9px;
+        }
+        .card-body { padding: 14px; }
+        .sub-card {
+            background: var(--glass3); border: 1px solid var(--border); border-radius: var(--r-sm);
+            padding: 13px; margin-bottom: 8px; backdrop-filter: blur(8px); position: relative; overflow: hidden;
+        }
+        .sub-card:last-child { margin-bottom: 0; }
+        .sub-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0, 220, 255, .2), transparent);
+        }
+        .sub-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .sub-card-title { font-size: .8rem; font-weight: 700; letter-spacing: .03em; }
+        .sub-card-sub { font-family: var(--mono); font-size: .52rem; color: var(--text3); margin-top: 2px; letter-spacing: .08em; }
+
+        .swatch {
+            height: 76px; border-radius: var(--r-sm); margin-bottom: 14px; transition: background .3s;
+            position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, .06);
+        }
+        .swatch::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 30%, rgba(0, 0, 0, .55)); }
+        .swatch-hex { font-family: var(--mono); font-size: .62rem; color: rgba(255, 255, 255, .55); position: relative; z-index: 1; letter-spacing: .1em; }
+
+        .sl-group { display: flex; flex-direction: column; gap: 15px; }
+        .sl-row { display: flex; flex-direction: column; gap: 8px; }
+        .sl-meta { display: flex; align-items: center; justify-content: space-between; }
+        .sl-lbl { font-family: var(--mono); font-size: .56rem; letter-spacing: .12em; color: var(--text2); }
+        .sl-val { font-family: var(--mono); font-size: .65rem; color: var(--text); min-width: 38px; text-align: right; }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; border-radius: 2px; outline: none; cursor: pointer; }
+        input[type=range].r { background: linear-gradient(to right, #1a0005, #ff2244); }
+        input[type=range].g { background: linear-gradient(to right, #001a08, #00ff66); }
+        input[type=range].b { background: linear-gradient(to right, #00051a, #2266ff); }
+        input[type=range].w { background: linear-gradient(to right, #0a0d12, rgba(0, 220, 255, .8)); }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+            background: var(--text); box-shadow: 0 0 0 2px rgba(0, 220, 255, .3), 0 2px 8px rgba(0, 0, 0, .7);
+        }
+
+        .sep { height: 1px; background: var(--border); margin: 13px 0; }
+
+        .strip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .strip-sub-card {
+            background: var(--glass3); border: 1px solid var(--border); border-radius: var(--r-sm);
+            padding: 12px; display: flex; flex-direction: column; gap: 10px; backdrop-filter: blur(8px);
+        }
+        .strip-sub-card.enabled { border-color: rgba(0, 220, 255, .25); box-shadow: 0 0 14px rgba(0, 220, 255, .07); }
+        .strip-top { display: flex; align-items: flex-start; justify-content: space-between; }
+        .strip-name { font-size: .82rem; font-weight: 700; }
+        .strip-gpio { font-family: var(--mono); font-size: .52rem; color: var(--text3); margin-top: 2px; }
+        .strip-len-row { display: flex; align-items: center; gap: 6px; }
+        .strip-len-lbl { font-family: var(--mono); font-size: .52rem; color: var(--text3); }
+        .strip-len-input {
+            background: rgba(0, 220, 255, .06); border: 1px solid rgba(0, 220, 255, .15); border-radius: 6px;
+            color: var(--text); font-family: var(--mono); font-size: .72rem; padding: 5px 8px; width: 52px; text-align: center;
+            outline: none; -webkit-appearance: none;
+        }
+        .strip-max { font-family: var(--mono); font-size: .48rem; color: var(--text3); }
+
+        .tog {
+            width: 42px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, .06);
+            border: 1px solid var(--border); position: relative; cursor: pointer; transition: all .25s; flex-shrink: 0;
+        }
+        .tog.on { background: rgba(0, 220, 255, .2); border-color: rgba(0, 220, 255, .5); box-shadow: 0 0 12px rgba(0, 220, 255, .25); }
+        .tog::after {
+            content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%;
+            background: rgba(180, 210, 240, .7); top: 2px; left: 2px;
+            transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), background .25s;
+        }
+        .tog.on::after { transform: translateX(18px); background: var(--neon-c); }
+
+        .tog-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .tog-info .tog-lbl { font-size: .85rem; font-weight: 700; }
+        .tog-info .tog-sub { font-family: var(--mono); font-size: .52rem; color: var(--text3); margin-top: 2px; }
+
+        .blink-prev { display: flex; gap: 8px; margin-bottom: 12px; }
+        .blink-ind {
+            flex: 1; height: 34px; border-radius: var(--r-sm); background: var(--glass3);
+            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center;
+            font-family: var(--mono); font-size: .56rem; letter-spacing: .08em; color: var(--text3); transition: all .3s;
+        }
+
+        .sys-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+        .sys-row:last-child { border: none; padding-bottom: 0; }
+        .sys-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); }
+        .sys-dot.ok { background: #00e87a; box-shadow: 0 0 7px rgba(0, 232, 122, .5); }
+        .sys-dot.err { background: var(--neon-o); box-shadow: 0 0 7px rgba(255, 92, 26, .4); }
+        .sys-lbl { font-size: .85rem; font-weight: 600; flex: 1; }
+        .sys-val { font-family: var(--mono); font-size: .58rem; color: var(--text2); letter-spacing: .06em; }
+        .name-input {
+            width: 100%; background: rgba(0, 220, 255, .06); border: 1px solid rgba(0, 220, 255, .15);
+            border-radius: var(--r-sm); color: var(--text); font-family: var(--body); font-size: .9rem;
+            font-weight: 600; padding: 9px 12px; outline: none; letter-spacing: .03em;
+        }
+
+        .save-wrap {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+            background: linear-gradient(to top, rgba(2, 4, 8, .98) 50%, transparent); z-index: 90;
+        }
+        .save-btn {
+            width: 100%; padding: 15px;
+            background: linear-gradient(135deg, rgba(0, 220, 255, .15), rgba(0, 220, 255, .08));
+            border: 1px solid rgba(0, 220, 255, .4); border-radius: var(--r);
+            color: var(--neon-c); font-family: var(--mono); font-size: .68rem; font-weight: 700;
+            letter-spacing: .18em; cursor: pointer; transition: all .22s;
+            box-shadow: 0 0 20px rgba(0, 220, 255, .12); backdrop-filter: blur(12px);
+        }
+        .save-btn:active { transform: scale(.98); }
+
+        .toast {
+            position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(16px); opacity: 0;
+            background: rgba(0, 220, 255, .12); border: 1px solid rgba(0, 220, 255, .3); border-radius: 99px;
+            padding: 9px 18px; font-family: var(--mono); font-size: .58rem; letter-spacing: .1em; color: var(--neon-c);
+            backdrop-filter: blur(16px); transition: all .28s cubic-bezier(.34, 1.56, .64, 1); z-index: 200;
+            white-space: nowrap; pointer-events: none;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); animation: glitchToast 0.3s ease 0.1s; }
+        @keyframes glitchToast {
+            0%,100%{ transform: translateX(-50%) translateY(0); }
+            20%{ transform: translateX(calc(-50% + 2px)) translateY(-1px); }
+            40%{ transform: translateX(calc(-50% - 2px)) translateY(1px); }
+            60%{ transform: translateX(calc(-50% + 1px)) translateY(-1px); }
+            80%{ transform: translateX(calc(-50% - 1px)) translateY(1px); }
+        }
+
+        .sec-lbl {
+            font-family: var(--mono); font-size: .52rem; letter-spacing: .2em; color: var(--text3);
+            margin: 18px 0 8px; display: flex; align-items: center; gap: 8px;
+        }
+        .sec-lbl::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to right, var(--border), transparent); }
+
+        .ble-btn.unavailable {
+            opacity: 0.5;
+            cursor: not-allowed;
+            border-color: var(--neon-o);
+            box-shadow: 0 0 8px rgba(255,92,26,0.2);
+        }
+        .ble-btn.unavailable .ble-lbl { color: var(--neon-o); }
+    </style>
+</head>
+<body>
+
+    <div id="bootOverlay">
+        <div class="boot-logo">LUMA<em style="color:#c8ff00;text-shadow:0 0 20px #c8ff00;">CTRL</em></div>
+        <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+    </div>
+
+    <canvas id="auroraCanvas"></canvas>
+    <canvas id="particleCanvas"></canvas>
+    <div class="grid-overlay"></div>
+    <div class="scanline"></div>
+    <div class="vignette"></div>
+
+    <div class="app">
+        <header class="header">
+            <div class="header-inner">
+                <div class="wordmark">LUMA<em>CONTROL</em></div>
+                <div class="ble-btn" id="bleBtn" onclick="connectBLE()">
+                    <div class="ble-dot" id="bleDot"></div>
+                    <span class="ble-lbl" id="bleLbl">CONNECT</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="scroll-body">
+
+            <div class="sec-lbl">PROFIL</div>
+            <div class="profile-grid">
+                <div class="tilt-wrapper" onmousemove="tilt(event, 'pc0')" onmouseleave="untilt('pc0')">
+                    <div class="profile-card active" id="pc0" onclick="selProfile(0)">
+                        <div class="pc-top"><div class="pc-icon">🗝</div><div class="pc-badge">AKTIV</div></div>
+                        <div class="pc-name" id="pn0">Schlüssel 1</div>
+                        <div class="pc-sub">PROFIL · 01</div>
+                    </div>
+                </div>
+                <div class="tilt-wrapper" onmousemove="tilt(event, 'pc1')" onmouseleave="untilt('pc1')">
+                    <div class="profile-card" id="pc1" onclick="selProfile(1)">
+                        <div class="pc-top"><div class="pc-icon">🔑</div><div class="pc-badge">AKTIV</div></div>
+                        <div class="pc-name" id="pn1">Schlüssel 2</div>
+                        <div class="pc-sub">PROFIL · 02</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sec-lbl">MODUS</div>
+            <div class="mode-row">
+                <div class="mode-chip active" id="mc0" onclick="selMode(0)"><span class="mc-icon">🌤</span><span class="mc-lbl">COMFORT</span></div>
+                <div class="mode-chip" id="mc1" onclick="selMode(1)"><span class="mc-icon">⚡</span><span class="mc-lbl">SPORT</span></div>
+                <div class="mode-chip" id="mc2" onclick="selMode(2)"><span class="mc-icon">🌙</span><span class="mc-lbl">NIGHT</span></div>
+            </div>
+
+            <div class="tab-bar">
+                <div class="tab active" id="tab0" onclick="selTab(0)">FARBE</div>
+                <div class="tab" id="tab1" onclick="selTab(1)">BÄNDER</div>
+                <div class="tab" id="tab2" onclick="selTab(2)">BLINKER</div>
+                <div class="tab" id="tab3" onclick="selTab(3)">SYSTEM</div>
+            </div>
+
+            <!-- PANELS -->
+            <div class="panel active" id="panel0">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Lichtfarbe</span><span class="card-tag" id="modeTag">COMFORT</span></div>
+                    <div class="card-body">
+                        <div class="swatch" id="swatch"><span class="swatch-hex" id="hexVal">#FFC864</span></div>
+                        <div class="sl-group">
+                            <div class="sl-row"><div class="sl-meta"><span class="sl-lbl">ROT</span><span class="sl-val" id="vR">255</span></div><input type="range" class="r" id="sR" min="0" max="255" value="255" oninput="onColor()"></div>
+                            <div class="sl-row"><div class="sl-meta"><span class="sl-lbl">GRÜN</span><span class="sl-val" id="vG">200</span></div><input type="range" class="g" id="sG" min="0" max="255" value="200" oninput="onColor()"></div>
+                            <div class="sl-row"><div class="sl-meta"><span class="sl-lbl">BLAU</span><span class="sl-val" id="vB">100</span></div><input type="range" class="b" id="sB" min="0" max="255" value="100" oninput="onColor()"></div>
+                            <div class="sep"></div>
+                            <div class="sl-row"><div class="sl-meta"><span class="sl-lbl">HELLIGKEIT</span><span class="sl-val" id="vBri">70%</span></div><input type="range" class="w" id="sBri" min="0" max="100" value="70" oninput="onColor()"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel" id="panel1">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">LED Bänder</span><span class="card-tag" id="bandTag">COMFORT</span></div>
+                    <div class="card-body"><div class="strip-grid" id="stripGrid"></div></div>
+                </div>
+            </div>
+            <div class="panel" id="panel2">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Blinker</span><span class="card-tag" id="blinkTag">PROFIL 01</span></div>
+                    <div class="card-body">
+                        <div class="sub-card"><div class="sub-card-header"><div><div class="sub-card-title">Vorschau</div></div></div><div class="blink-prev"><div class="blink-ind" id="bindL">◄ LINKS</div><div class="blink-ind" id="bindR">RECHTS ►</div></div></div>
+                        <div class="sub-card"><div class="sub-card-header"><div><div class="sub-card-title">Farbe</div></div></div>
+                            <div class="sl-group">
+                                <div class="sl-row"><div class="sl-meta"><span class="sl-lbl">ROT</span><span class="sl-val" id="vBR">255</span></div><input type="range" class="r" id="sBR" min="0" max="255" value="255" oninput="onBlink()"></div>
+                                <div class="sl-row"><div class="sl-meta"><span class="sl-lbl">GRÜN</span><span class="sl-val" id="vBG">100</span></div><input type="range" class="g" id="sBG" min="0" max="255" value="100" oninput="onBlink()"></div>
+                                <div class="sl-row"><div class="sl-meta"><span class="sl-lbl">BLAU</span><span class="sl-val" id="vBB">0</span></div><input type="range" class="b" id="sBB" min="0" max="255" value="0" oninput="onBlink()"></div>
+                            </div>
+                        </div>
+                        <div class="sub-card"><div class="sub-card-header"><div><div class="sub-card-title">Verhalten</div></div></div>
+                            <div class="sl-group"><div class="sl-row"><div class="sl-meta"><span class="sl-lbl">DIM-FAKTOR</span><span class="sl-val" id="vDim">30%</span></div><input type="range" class="w" id="sDim" min="0" max="100" value="30" oninput="onBlink()"></div></div>
+                            <div class="sep"></div>
+                            <div class="tog-row"><div class="tog-info"><div class="tog-lbl">Laufblinker</div><div class="tog-sub">KNIGHT RIDER EFFEKT</div></div><div class="tog" id="togRun" onclick="toggleRun()"></div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel" id="panel3">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Systemstatus</span></div>
+                    <div class="card-body">
+                        <div class="sys-row"><div class="sys-dot" id="dotBLE"></div><span class="sys-lbl">Bluetooth</span><span class="sys-val" id="sysBLE">GETRENNT</span></div>
+                        <div class="sys-row"><div class="sys-dot" id="dotCAN"></div><span class="sys-lbl">CAN Bus</span><span class="sys-val" id="sysCAN">—</span></div>
+                        <div class="sys-row"><div class="sys-dot" id="dotKey"></div><span class="sys-lbl">Aktiver Schlüssel</span><span class="sys-val" id="sysKey">—</span></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">Profile umbenennen</span></div>
+                    <div class="card-body">
+                        <div class="sub-card"><div class="sub-card-header"><div class="sub-card-title">Schlüssel 1</div></div><input class="name-input" id="ni0" value="Schluessel 1" oninput="onName(0,this.value)"></div>
+                        <div class="sub-card"><div class="sub-card-header"><div class="sub-card-title">Schlüssel 2</div></div><input class="name-input" id="ni1" value="Schluessel 2" oninput="onName(1,this.value)"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="save-wrap">
+            <button class="save-btn" onclick="sendAll()">SPEICHERN & SENDEN</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ═══════════════════════════════════
+        //  BOOT SEQUENCE
+        // ═══════════════════════════════════
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('bootOverlay').classList.add('hidden');
+            }, 1800);
+        });
+
+        // ═══════════════════════════════════
+        //  AURORA BACKGROUND CANVAS
+        // ═══════════════════════════════════
+        (function() {
+            const c = document.getElementById('auroraCanvas');
+            const ctx = c.getContext('2d');
+            let W, H, time = 0;
+            function resize() { W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+            window.addEventListener('resize', resize); resize();
+            function draw() {
+                time += 0.004;
+                ctx.clearRect(0, 0, W, H);
+                const grad1 = ctx.createRadialGradient(W*0.2+Math.sin(time)*60, H*0.5, 100, W*0.3, H*0.5, 600);
+                grad1.addColorStop(0,'rgba(0,180,220,0.07)'); grad1.addColorStop(0.5,'rgba(100,0,180,0.04)'); grad1.addColorStop(1,'rgba(0,0,0,0)');
+                ctx.fillStyle=grad1; ctx.fillRect(0,0,W,H);
+                const grad2 = ctx.createRadialGradient(W*0.8-Math.sin(time*0.7)*80, H*0.6, 100, W*0.7, H*0.6, 550);
+                grad2.addColorStop(0,'rgba(180,220,0,0.05)'); grad2.addColorStop(1,'rgba(0,0,0,0)');
+                ctx.fillStyle=grad2; ctx.fillRect(0,0,W,H);
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+
+        // ═══════════════════════════════════
+        //  MOUSE-INTERACTIVE PARTICLES
+        // ═══════════════════════════════════
+        (function() {
+            const c = document.getElementById('particleCanvas');
+            const ctx = c.getContext('2d');
+            let W, H, particles = [], mouse = {x:-999,y:-999};
+            function resize() { W=c.width=window.innerWidth; H=c.height=window.innerHeight; }
+            window.addEventListener('resize', resize); resize();
+            window.addEventListener('mousemove', e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
+            window.addEventListener('touchmove', e=>{if(e.touches.length){mouse.x=e.touches[0].clientX;mouse.y=e.touches[0].clientY;}},{passive:true});
+            const COLS = ['rgba(0,220,255,','rgba(200,255,0,','rgba(191,95,255,'];
+            for(let i=0;i<70;i++) particles.push({x:Math.random()*W,y:Math.random()*H,bx:Math.random()*W,by:Math.random()*H,r:Math.random()*1.8+0.4,col:COLS[Math.floor(Math.random()*COLS.length)],alpha:Math.random()*0.5+0.2});
+            function draw() {
+                ctx.clearRect(0,0,W,H);
+                particles.forEach(p=>{
+                    const dx=mouse.x-p.x, dy=mouse.y-p.y, dist=Math.sqrt(dx*dx+dy*dy);
+                    if(dist<150){p.x-=dx*0.015;p.y-=dy*0.015;}
+                    p.x+=(p.bx-p.x)*0.003; p.y+=(p.by-p.y)*0.003;
+                    if(Math.abs(p.x-p.bx)<2)p.bx=Math.random()*W;
+                    if(Math.abs(p.y-p.by)<2)p.by=Math.random()*H;
+                    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fillStyle=p.col+p.alpha+')'; ctx.fill();
+                    ctx.beginPath(); ctx.arc(p.x,p.y,p.r*3,0,Math.PI*2); ctx.fillStyle=p.col+(p.alpha*0.08)+')'; ctx.fill();
+                });
+                for(let i=0;i<particles.length;i++){
+                    for(let j=i+1;j<particles.length;j++){
+                        const dx=particles[i].x-particles[j].x, dy=particles[i].y-particles[j].y, dist=Math.sqrt(dx*dx+dy*dy);
+                        if(dist<100){ctx.beginPath();ctx.strokeStyle=`rgba(0,220,255,${0.08*(1-dist/100)})`;ctx.lineWidth=0.5;ctx.moveTo(particles[i].x,particles[i].y);ctx.lineTo(particles[j].x,particles[j].y);ctx.stroke();}
+                    }
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+
+        // ═══════════════════════════════════
+        //  3D TILT EFFECT
+        // ═══════════════════════════════════
+        function tilt(e, id) {
+            const card = document.getElementById(id);
+            if(!card) return;
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const centerX = rect.width/2, centerY = rect.height/2;
+            const rotateX = ((y-centerY)/centerY)*-6;
+            const rotateY = ((x-centerX)/centerX)*6;
+            card.style.transform = `perspective(600px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02,1.02,1.02)`;
+            card.style.boxShadow = `${rotateY*1.5}px ${rotateX*1.5}px 20px rgba(0,220,255,0.1)`;
+        }
+        function untilt(id) {
+            const card = document.getElementById(id);
+            if(!card) return;
+            card.style.transform = 'perspective(600px) rotateX(0) rotateY(0) scale3d(1,1,1)';
+            card.style.boxShadow = '';
+        }
+
+        // ═══════════════════════════════════
+        //  APP STATE & BLE (KORRIGIERT)
+        // ═══════════════════════════════════
+        const modeNames  = ['COMFORT','SPORT','NIGHT'];
+        const stripNames = ['Band 1','Band 2','Band 3','Band 4'];
+        const stripGPIOs = ['GPIO 4','GPIO 5','GPIO 6','GPIO 7'];
+
+        let S = {
+            ap:0, am:0, can:false,
+            p:[
+                {name:'Schluessel 1', br:255,bg:100,bb:0, dim:30, run:false, sl:[30,30,30,30],
+                 m:[{r:255,g:200,b:100,bri:70,en:[true,true,true,true]},{r:255,g:30,b:30,bri:100,en:[true,true,true,true]},{r:0,g:0,b:80,bri:20,en:[true,false,true,false]}]},
+                {name:'Schluessel 2', br:255,bg:120,bb:0, dim:30, run:false, sl:[30,30,30,30],
+                 m:[{r:100,g:200,b:255,bri:70,en:[true,true,true,true]},{r:0,g:255,b:100,bri:100,en:[true,true,true,true]},{r:80,g:0,b:80,bri:15,en:[true,false,true,false]}]}
+            ]
+        };
+        let bleChar=null, bleConn=false, bleSupported = false;
+
+        function checkBLESupport() {
+            if (navigator.bluetooth) {
+                bleSupported = true;
+                return true;
+            } else {
+                bleSupported = false;
+                const btn = document.getElementById('bleBtn');
+                btn.classList.add('unavailable');
+                document.getElementById('bleLbl').textContent = 'NO BLE';
+                document.getElementById('sysBLE').textContent = 'NICHT UNTERSTÜTZT';
+                document.getElementById('dotBLE').className = 'sys-dot err';
+                console.warn('Web Bluetooth API nicht verfügbar. Bitte HTTPS oder localhost nutzen.');
+                return false;
+            }
+        }
+        window.addEventListener('DOMContentLoaded', () => { checkBLESupport(); });
+
+        async function connectBLE() {
+            if (!bleSupported) {
+                toast('// BLE NICHT VERFÜGBAR');
+                return;
+            }
+            if (bleConn) {
+                toast('// BEREITS VERBUNDEN');
+                return;
+            }
+            try {
+                // ── Option 1: Filter mit Namen (wie bisher) ──
+                // const dev = await navigator.bluetooth.requestDevice({
+                //     filters: [{ name: 'LumaControl' }],
+                //     optionalServices: ['12345678-1234-1234-1234-123456789abc']
+                // });
+
+                // ── Option 2 (zum Testen): Alle Geräte anzeigen ──
+                const dev = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: ['12345678-1234-1234-1234-123456789abc']
+                });
+
+                const srv = await dev.gatt.connect();
+                const svc = await srv.getPrimaryService('12345678-1234-1234-1234-123456789abc');
+                bleChar = await svc.getCharacteristic('12345678-1234-1234-1234-123456789ab1');
+                const stCh = await svc.getCharacteristic('12345678-1234-1234-1234-123456789ab2');
+                await stCh.startNotifications();
+                stCh.addEventListener('characteristicvaluechanged', e => {
+                    try { applyState(JSON.parse(new TextDecoder().decode(e.target.value))); } catch(x) {}
+                });
+                await sendCmd({cmd:'sync'});
+                setConn(true);
+                toast('// LINK ESTABLISHED');
+                dev.addEventListener('gattserverdisconnected', () => {
+                    bleChar=null; setConn(false); toast('// LINK LOST');
+                });
+            } catch(e) {
+                if (e.name === 'AbortError') return; // Nutzer hat abgebrochen
+                if (e.name === 'NotFoundError') {
+                    toast('// KEIN GERÄT GEFUNDEN');
+                    return;
+                }
+                const msg = e.message || e.toString();
+                toast('// ERR: ' + msg);
+                console.error('BLE error:', e);
+            }
+        }
+
+        function setConn(v) {
+            bleConn = v;
+            g('bleDot').classList.toggle('live', v);
+            g('bleBtn').classList.toggle('live', v);
+            g('bleLbl').textContent = v ? 'ONLINE' : 'CONNECT';
+            g('dotBLE').className = 'sys-dot '+(v?'ok':'');
+            g('sysBLE').textContent = v ? 'VERBUNDEN' : 'GETRENNT';
+        }
+        async function sendCmd(obj) {
+            if (!bleChar) return;
+            try { await bleChar.writeValue(new TextEncoder().encode(JSON.stringify(obj))); } catch(e) {}
+        }
+        function applyState(d) {
+            if (d.p) S.p = d.p;
+            if (d.ap != null) S.ap = d.ap;
+            if (d.am != null) S.am = d.am;
+            if (d.can != null) S.can = d.can;
+            render(); toast('// STATE SYNCED');
+        }
+
+        function selTab(i) {
+            [0,1,2,3].forEach(t => {
+                g('tab'+t).classList.toggle('active', t===i);
+                g('panel'+t).classList.toggle('active', t===i);
+            });
+        }
+        function selProfile(i) {
+            S.ap=i; render();
+            if (bleConn) sendCmd({cmd:'setProfile',profile:i});
+        }
+        function selMode(i) {
+            S.am=i; render();
+            if (bleConn) sendCmd({cmd:'setMode',mode:i});
+        }
+
+        function render() {
+            [0,1].forEach(i => {
+                g('pc'+i).classList.toggle('active', i===S.ap);
+                g('pn'+i).textContent = S.p[i].name;
+            });
+            [0,1,2].forEach(i => g('mc'+i).classList.toggle('active', i===S.am));
+            const mn = modeNames[S.am];
+            g('modeTag').textContent = mn;
+            g('bandTag').textContent = mn;
+            g('blinkTag').textContent = 'PROFIL 0'+(S.ap+1);
+            const m = S.p[S.ap].m[S.am];
+            sl('sR',m.r,'vR',m.r); sl('sG',m.g,'vG',m.g);
+            sl('sB',m.b,'vB',m.b); sl('sBri',m.bri,'vBri',m.bri+'%');
+            updateSwatch();
+            renderStrips();
+            const p = S.p[S.ap];
+            sl('sBR',p.br,'vBR',p.br); sl('sBG',p.bg,'vBG',p.bg);
+            sl('sBB',p.bb,'vBB',p.bb); sl('sDim',p.dim,'vDim',p.dim+'%');
+            g('togRun').classList.toggle('on', p.run);
+            updateBlinkPrev();
+            g('dotCAN').className = 'sys-dot '+(S.can?'ok':'err');
+            g('sysCAN').textContent = S.can ? '500 KBPS · AKTIV' : 'NICHT VERBUNDEN';
+            g('dotKey').className = 'sys-dot '+(S.can?'ok':'');
+            g('sysKey').textContent = S.can ? 'SCHLÜSSEL '+(S.ap+1) : '—';
+            g('ni0').value = S.p[0].name;
+            g('ni1').value = S.p[1].name;
+        }
+
+        function sl(sid, val, vid, disp) {
+            g(sid).value = val;
+            g(vid).textContent = disp !== undefined ? disp : val;
+        }
+        function updateSwatch() {
+            const m = S.p[S.ap].m[S.am];
+            const f = m.bri/100;
+            const r=Math.round(m.r*f), gg=Math.round(m.g*f), b=Math.round(m.b*f);
+            g('swatch').style.background =
+                `linear-gradient(135deg, rgb(${r},${gg},${b}) 0%, rgb(${Math.round(r*.45)},${Math.round(gg*.45)},${Math.round(b*.45)}) 100%)`;
+            g('hexVal').textContent = '#'+[r,gg,b].map(x=>x.toString(16).padStart(2,'0').toUpperCase()).join('');
+        }
+        function updateBlinkPrev() {
+            const p = S.p[S.ap];
+            const col = `rgb(${p.br},${p.bg},${p.bb})`;
+            ['bindL','bindR'].forEach(id => {
+                g(id).style.background = `rgba(${p.br},${p.bg},${p.bb},.1)`;
+                g(id).style.borderColor = `rgba(${p.br},${p.bg},${p.bb},.35)`;
+                g(id).style.color = col;
+                g(id).style.textShadow = `0 0 8px ${col}`;
+            });
+        }
+        function renderStrips() {
+            const grid = g('stripGrid');
+            grid.innerHTML = '';
+            const p = S.p[S.ap], m = S.p[S.ap].m[S.am];
+            for (let s=0; s<4; s++) {
+                const en=m.en[s], len=p.sl[s];
+                const c = document.createElement('div');
+                c.className = 'strip-sub-card'+(en?' enabled':'');
+                c.innerHTML = `
+                <div class="strip-top"><div><div class="strip-name">${stripNames[s]}</div><div class="strip-gpio">${stripGPIOs[s]}</div></div>
+                <div class="tog${en?' on':''}" id="stog${s}" onclick="toggleStrip(${s})"></div></div>
+                <div class="strip-len-row"><span class="strip-len-lbl">LEDs</span>
+                <input class="strip-len-input" type="number" min="1" max="144" value="${len}" id="slen${s}" oninput="onLen(${s},this.value)">
+                <span class="strip-max">/ 144</span></div>`;
+                grid.appendChild(c);
+            }
+        }
+
+        function onColor() {
+            const r=+g('sR').value, gg=+g('sG').value, b=+g('sB').value, bri=+g('sBri').value;
+            g('vR').textContent=r; g('vG').textContent=gg; g('vB').textContent=b; g('vBri').textContent=bri+'%';
+            Object.assign(S.p[S.ap].m[S.am], {r,g:gg,b,bri});
+            updateSwatch();
+        }
+        function onBlink() {
+            const br=+g('sBR').value, bg=+g('sBG').value, bb=+g('sBB').value, dim=+g('sDim').value;
+            g('vBR').textContent=br; g('vBG').textContent=bg; g('vBB').textContent=bb; g('vDim').textContent=dim+'%';
+            Object.assign(S.p[S.ap], {br,bg,bb,dim});
+            updateBlinkPrev();
+        }
+        function toggleRun() {
+            S.p[S.ap].run = !S.p[S.ap].run;
+            g('togRun').classList.toggle('on', S.p[S.ap].run);
+        }
+        function toggleStrip(s) {
+            S.p[S.ap].m[S.am].en[s] = !S.p[S.ap].m[S.am].en[s];
+            renderStrips();
+            if (bleConn) sendCmd({cmd:'setStripEnabled',profile:S.ap,mode:S.am,strip:s,enabled:S.p[S.ap].m[S.am].en[s]});
+        }
+        function onLen(s, val) {
+            const n = Math.min(144, Math.max(1, parseInt(val)||1));
+            S.p[S.ap].sl[s] = n;
+        }
+        function onName(i, v) {
+            S.p[i].name = v;
+            g('pn'+i).textContent = v;
+        }
+
+        async function sendAll() {
+            if (!bleConn) {
+                if (!bleSupported) {
+                    toast('// BLE NICHT VERFÜGBAR');
+                } else {
+                    toast('// NICHT VERBUNDEN');
+                }
+                return;
+            }
+            const p=S.p[S.ap], m=p.m[S.am];
+            await sendCmd({cmd:'setColor',profile:S.ap,mode:S.am,r:m.r,g:m.g,b:m.b,bri:m.bri});
+            for (let s=0;s<4;s++) {
+                await sendCmd({cmd:'setStripEnabled',profile:S.ap,mode:S.am,strip:s,enabled:m.en[s]});
+                await sendCmd({cmd:'setStripLength',profile:S.ap,strip:s,length:p.sl[s]});
+            }
+            await sendCmd({cmd:'setBlinker',profile:S.ap,r:p.br,g:p.bg,b:p.bb,dim:p.dim,run:p.run});
+            await sendCmd({cmd:'setName',profile:0,name:S.p[0].name});
+            await sendCmd({cmd:'setName',profile:1,name:S.p[1].name});
+            toast('// SAVED · TRANSMITTED');
+        }
+
+        const g = id => document.getElementById(id);
+        let toastT;
+        function toast(msg) {
+            const t=g('toast'); t.textContent=msg; t.classList.add('show');
+            clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2400);
+        }
+        render();
+    </script>
+</body>
+</html>
